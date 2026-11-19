@@ -1,8 +1,8 @@
-# My Org Butler — Agent Script Migration
+# My Org Butler — Agent Script
 
-This repo is mid-migration from classic Agentforce metadata to **Agent Script**.
-Branch: `migration-to-agent-script-v2`. This file describes the current state and plan —
-nothing else. Coding standards live in `.claude/rules/`.
+The agent is migrated from classic Agentforce metadata to **Agent Script**; work happens
+on `main`. This file describes the current state and plan — nothing else. Coding
+standards live in `.claude/rules/`.
 
 ## Architecture (current)
 
@@ -24,6 +24,16 @@ nothing else. Coding standards live in `.claude/rules/`.
   `sf agent publish authoring-bundle --api-name MyOrgButler --skip-retrieve` compiles it
   into Bot/BotVersion/GenAiPlannerBundle; activation makes it runnable.
   `scripts/create-scratch-org.sh` does all of this.
+- **Packaging**: AiAuthoringBundle and AiTestingDefinition are NOT 2GP-packageable
+  (confirmed against the 2GP Agentforce packaging doc). The package ships the `.agent`
+  and the test XMLs as plain-text static resources — admins open
+  `<org-url>/resource/AgentScript` in the browser, copy, paste into Agent Studio.
+  Deliberately no installer and no LWC viewer: for an open-source unlocked package,
+  copy and paste is enough. Namespace: the packaged copy needs `apex://aquiva_os__…`
+  targets (and `aquiva_os__AnswerFromFile`); `scripts/sync-agent-static-resource.sh`
+  injects the `aquiva_os__` prefix when it regenerates the static resources, and
+  `create-package-version.sh` runs it before building. (The scratch-org flow does the
+  opposite — strips the namespace in create-scratch-org.sh.)
 
 ## Remaining phases
 
@@ -40,22 +50,12 @@ nothing else. Coding standards live in `.claude/rules/`.
    Memory store/load are now stable: `StoreCustomInstruction` is gated on a flag only a
    successful store sets (no more fake "Noted"), and the load is tested against a known
    email + a seeded Memory__c (see Learnings).
-2. **Packaging**: AiAuthoringBundle and AiTestingDefinition are NOT 2GP-packageable
-   (confirmed against the 2GP Agentforce packaging doc). Plan: ship the `.agent` (and
-   optionally the test XMLs) as plain-text static resources — admins open
-   `<org-url>/resource/AgentScript` in the browser, copy, paste into Agent
-   Studio. No LWC viewer (decided against vendoring forcedotcom/lwc-agentscript-viewer).
-   Namespace: the packaged copy needs `apex://aquiva_os__…` targets (and
-   `aquiva_os__AnswerFromFile`); `scripts/sync-agent-static-resource.sh` injects the
-   `aquiva_os__` prefix when it regenerates the static resources, and
-   `create-package-version.sh` runs it before building. (The scratch-org flow does the
-   opposite — strips the namespace in create-scratch-org.sh.)
-3. **README** showcase: "one agent, two implementations".
+2. **README** showcase: "one agent, two implementations".
 
 ## Testing
 
-Test definitions live in `unpackaged/main/default/aiTestingDefinitions/`, eval configs
-in `scripts/`. All on the **Agentforce Studio test runner**
+Test definitions live in `unpackaged/main/default/aiTestingDefinitions/`. All on the
+**Agentforce Studio test runner**
 (Beta — the legacy AiEvaluationDefinition flow is officially "legacy" and was deleted here):
 
 - `AgentRegression.aiTestingDefinition-meta.xml` — 15
@@ -65,8 +65,6 @@ in `scripts/`. All on the **Agentforce Studio test runner**
   `action_sequence_match` is strict — stray planner action calls fail it.
 - `PromptRegression.aiTestingDefinition-meta.xml` —
   prompt-template smoke tests (ConsolidateMemory via conversationHistory, AnswerFromFile).
-- `scripts/demo-story.yaml` — the multi-turn conference-demo conversation, driven over the REST
-  endpoint below, judged by Claude in-memory. Covers what single-turn can't.
 
 Agentforce Studio test format facts: testCases have `inputs:` (utterance + optional contextVariables /
 conversationHistory — **every** history turn needs a `topic`, even user turns) and
@@ -78,7 +76,7 @@ in the Studio UI. YAML specs are transient: `sf agent generate test-spec
 --from-definition <xml>` ⇄ `sf agent test create --spec <yaml> --test-runner
 agentforce-studio`. Repo keeps only the XML.
 
-Smoke-test channel (works for classic and script agents):
+Smoke-test channel:
 
     POST /services/data/v66.0/actions/custom/generateAiAgentResponse/MyOrgButler
     {"inputs":[{"userMessage":"...", "sessionId":"<from previous response>"}]}
@@ -156,8 +154,7 @@ the namespace strip. The scratch org is namespaceless; `create-scratch-org.sh` s
 
 ## Open items
 
-- [ ] Demo-story fully green once Data Library chunks are indexed (blocked by chunking bug)
-- [ ] Phase 1 (deterministic refactor) → Phase 2 (packaging) → Phase 3 (README)
+- [ ] Phase 1 (deterministic refactor) → Phase 2 (README)
 - [ ] Bug reports against forcedotcom/cli: zero-input action config passes
       validate+publish but breaks runtime; `adl file add` never triggers indexing
 - [ ] **Data Library chunking broken since 2026-07-22**: files upload and every

@@ -32,10 +32,6 @@ sed_inplace() {
 # HEADLESS=true skips steps that require human interaction or a populated Data Library.
 HEADLESS=${HEADLESS:-false}
 
-# retrieval-staging is referenced in sfdx-project.json but git-ignored, so it's
-# missing on a fresh checkout (e.g. CI). Create it so sf commands don't error.
-mkdir -p retrieval-staging
-
 if [ -n "$(git status --porcelain)" ]; then
   echo "ERROR: Working tree is dirty. Commit or stash your changes before running this script."
   exit 1
@@ -130,14 +126,6 @@ sf apex run --file scripts/create-sample-data.apex
 echo "Uploading Proposal to Acme Opportunity"
 OPP_ID=$(sf data query --query "SELECT Id FROM Opportunity WHERE Name='Acme Q1 Expansion Deal' LIMIT 1" --json | grep -o '"Id": "[^"]*"' | head -1 | cut -d'"' -f4)
 sf data create file --file "scripts/data/proposal.pdf" --title "Acme Q1 Expansion Proposal" --parent-id "$OPP_ID"
-
-echo "Populating test env files with record IDs"
-CONTENT_DOC_ID=$(sf data query --query "SELECT Id FROM ContentDocument WHERE Title='Acme Q1 Expansion Proposal' LIMIT 1" --json | grep -o '"Id": "[^"]*"' | head -1 | cut -d'"' -f4)
-if grep -q "^CONTENT_DOCUMENT_ID=" scripts/.env 2>/dev/null; then
-  sed_inplace "s/^CONTENT_DOCUMENT_ID=.*/CONTENT_DOCUMENT_ID=${CONTENT_DOC_ID}/" scripts/.env
-else
-  echo "CONTENT_DOCUMENT_ID=${CONTENT_DOC_ID}" >> scripts/.env
-fi
 
 echo "Running Apex Tests"
 sf apex run test --test-level RunLocalTests --wait 30 --code-coverage --result-format human
