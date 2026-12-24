@@ -29,6 +29,45 @@ sed_inplace() {
   fi
 }
 
+# Note: Data Cloud provisioning installs managed packages (ssot, ~11 min) in the
+# background. The org runs one deployment at a time, so anything we deploy
+# meanwhile sits Pending behind that install.
+wait_for_deploy_queue() {
+  local busy
+  for _ in $(seq 1 120); do
+    busy=$(sf data query --use-tooling-api --query "SELECT COUNT() FROM DeployRequest WHERE Status IN ('Pending','InProgress')" --json 2>/dev/null | jq -r '.result.totalSize')
+    if [ "$busy" = "0" ]; then
+      return 0
+    fi
+    echo "  $busy deployment(s) still queued or running in the org — waiting"
+    sleep 15
+  done
+  echo "ERROR: Deploy queue did not drain within 30 minutes"
+  return 1
+}
+
+# Note: `sf agent publish` ends with its own bundle deploy and gives up after 10
+# minutes when that deploy is queued behind a background package install. The
+# BotVersion exists by then and the queued deploy still completes org-side, so a
+# failed publish is only fatal if that deploy did not succeed. Never re-publish:
+# that creates a duplicate version.
+publish_agent() {
+  wait_for_deploy_queue || exit 1
+  if ! sf agent publish authoring-bundle --api-name MyOrgButler --skip-retrieve; then
+    echo "Publish did not return cleanly — waiting for its queued deploy to finish"
+    wait_for_deploy_queue || exit 1
+    local status
+    status=$(sf data query --use-tooling-api --query "SELECT Status FROM DeployRequest WHERE CreatedBy.Name != 'Automated Process' ORDER BY CreatedDate DESC LIMIT 1" --json | jq -r '.result.records[0].Status')
+    local versions
+    versions=$(sf data query --query "SELECT COUNT() FROM BotVersion WHERE BotDefinition.DeveloperName='MyOrgButler'" --json | jq -r '.result.totalSize')
+    if [ "$status" != "Succeeded" ] || [ "$versions" = "0" ]; then
+      echo "ERROR: Publish failed (bundle deploy: $status, bot versions: $versions)"
+      exit 1
+    fi
+    echo "Publish completed org-side"
+  fi
+}
+
 # HEADLESS=true skips steps that require human interaction or a populated Data Library.
 HEADLESS=${HEADLESS:-false}
 
@@ -86,7 +125,7 @@ if [ "$NAMESPACE" = "false" ]; then
   execute sf project deploy start --source-dir unpackaged/main/default/aiAuthoringBundles --concise --ignore-conflicts
 
   echo "Publishing My Org Butler from Agent Script bundle"
-  execute sf agent publish authoring-bundle --api-name MyOrgButler --skip-retrieve
+  publish_agent
 
   echo "Activate My Org Butler"
   execute bash `dirname $0`/activate-agent.sh MyOrgButler
@@ -108,7 +147,7 @@ else
   execute sf project deploy start --source-dir unpackaged/main/default/aiAuthoringBundles --concise --ignore-conflicts
 
   echo "Publishing My Org Butler from Agent Script bundle"
-  execute sf agent publish authoring-bundle --api-name MyOrgButler --skip-retrieve
+  publish_agent
 
   echo "Activate My Org Butler"
   execute bash `dirname $0`/activate-agent.sh MyOrgButler
