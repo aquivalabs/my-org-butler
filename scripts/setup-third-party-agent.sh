@@ -5,12 +5,14 @@
 # docs/scratch-org-manual-setup.md.
 source `dirname $0`/config.sh
 ORG=${1:-$SCRATCH_ORG_ALIAS}
-TOOLING="/services/data/v66.0/tooling"
+# Note: ScopedAccess only exists from API v68.0 on — the project's v66.0 answers NOT_FOUND.
+API_VERSION="68.0"
+TOOLING="/services/data/v$API_VERSION/tooling"
 SCOPE_NAME="OrgButlerReadOnly"
 READABLE_OBJECTS="Account Contact Opportunity"
 
 tooling_query() {
-  sf data query --use-tooling-api --target-org "$ORG" --query "$1" --json 2>/dev/null
+  sf data query --use-tooling-api --api-version "$API_VERSION" --target-org "$ORG" --query "$1" --json 2>/dev/null
 }
 
 tooling_create() {
@@ -30,17 +32,22 @@ echo "Creating scope $SCOPE_NAME"
 # created here instead of living in unpackaged/.
 SCOPE_ID=$(tooling_query "SELECT Id FROM ScopedAccess WHERE DeveloperName='$SCOPE_NAME'" | jq -r '.result.records[0].Id // empty')
 if [ -z "$SCOPE_ID" ]; then
-  SCOPE_ID=$(tooling_create ScopedAccess "{\"DeveloperName\":\"$SCOPE_NAME\",\"MasterLabel\":\"Org Butler Read Only\",\"Description\":\"Read Accounts, Contacts and Opportunities. No create, edit or delete.\"}" | jq -r '.id // empty')
+  RESPONSE=$(tooling_create ScopedAccess "{\"DeveloperName\":\"$SCOPE_NAME\",\"MasterLabel\":\"Org Butler Read Only\",\"Description\":\"Read Accounts, Contacts and Opportunities. No create, edit or delete.\"}")
+  SCOPE_ID=$(echo "$RESPONSE" | jq -r '.id? // empty' 2>/dev/null)
 fi
 if [ -z "$SCOPE_ID" ]; then
-  echo "ERROR: Could not create scope $SCOPE_NAME"
+  echo "ERROR: Could not create scope $SCOPE_NAME: $RESPONSE"
   exit 1
 fi
 
 for OBJECT in $READABLE_OBJECTS; do
   EXISTING=$(tooling_query "SELECT COUNT() FROM ScopedAccessRule WHERE ParentId='$SCOPE_ID' AND Resource='/sobjects/$OBJECT' AND Action='Read'" | jq -r '.result.totalSize')
   if [ "$EXISTING" = "0" ]; then
-    tooling_create ScopedAccessRule "{\"ParentId\":\"$SCOPE_ID\",\"Effect\":\"Allow\",\"Action\":\"Read\",\"Resource\":\"/sobjects/$OBJECT\"}" >/dev/null
+    RESPONSE=$(tooling_create ScopedAccessRule "{\"ParentId\":\"$SCOPE_ID\",\"Effect\":\"Allow\",\"Action\":\"Read\",\"Resource\":\"/sobjects/$OBJECT\"}")
+    if [ "$(echo "$RESPONSE" | jq -r '.success? // false' 2>/dev/null)" != "true" ]; then
+      echo "ERROR: Could not allow Read on $OBJECT: $RESPONSE"
+      exit 1
+    fi
   fi
   echo "  Allow Read /sobjects/$OBJECT"
 done
