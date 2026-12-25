@@ -63,7 +63,7 @@ Without completing the Data Library setup, the action deploys fine but returns n
 
 1. Clone this repo
 2. Replace `aquiva_os` namespace with your own (or remove it)
-3. Create a scratch org: `./scripts/create-scratch-org.sh`
+3. Create a scratch org: `./scripts/create-scratch-org.sh`, then do the [manual setup steps](docs/scratch-org-manual-setup.md)
 4. Make your changes
 5. Create a 2GP package in your dev hub (one-time setup)
 6. Create package versions: `./scripts/create-package-version.sh`

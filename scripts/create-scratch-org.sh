@@ -163,6 +163,11 @@ fi
 echo "Assigning permissions"
 execute sf org assign permset --name MyOrgButlerUser --name AgentAccess
 
+echo "Preparing the org for a third-party agent (Headless Toolkit)"
+# Note: Not fatal — the Headless Toolkit is not available in every org and nothing
+# else in this script depends on it.
+bash `dirname $0`/setup-third-party-agent.sh "$SCRATCH_ORG_ALIAS" || echo "WARNING: Headless Toolkit prep failed — see docs/scratch-org-manual-setup.md"
+
 echo "Creating Sample Data"
 sf apex run --file scripts/create-sample-data.apex
 
@@ -187,6 +192,8 @@ if [ "$HEADLESS" != "true" ]; then
   echo "=================== MANUAL SETUP ==================="
   echo " 1. Setup > Audit > Einstein Generative AI: enable Agent Analytics + Session Tracing"
   echo " 2. Skipped Tavily key? Set it on External Credential > TavilyApi"
+  echo " 3. Third-party agent (Claude Code): activate the MCP server, register the agent"
+  echo " Details for every step: docs/scratch-org-manual-setup.md"
   echo "===================================================="
   sf org open
   read -p "Press Enter when done (or to skip)..."

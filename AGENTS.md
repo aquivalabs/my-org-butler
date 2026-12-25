@@ -103,6 +103,14 @@ Smoke-test channel:
 8. **Data Cloud entity names are org-specific** (`ADL_<random>_…_chunk__dlm`) — never
    hardcode them in tests or code; the agent discovers them via ExploreDataCloud.
 9. AiTestingDefinition records with run history can't be deleted via API — Studio UI only.
+10. **Headless Toolkit agent registrations are UI-only.** A registered third-party agent
+    is a managed External Client App (`AiAgent_<name>`); the Metadata API refuses to
+    create it, and a plain External Client App is refused the `MCP` OAuth scope. Scopes
+    (`ScopedAccess`, `ScopedAccessRule`) are Tooling API records —
+    `scripts/setup-third-party-agent.sh` creates them. Manual part:
+    `docs/scratch-org-manual-setup.md`.
+11. **`sf org display` redacts `accessToken` and `sfdxAuthUrl`** (CLI 2.161). Use
+    `sf org auth show-access-token` / `show-sfdx-auth-url`.
 
 ## Deploying
 
