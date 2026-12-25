@@ -9,6 +9,10 @@ execute() {
 # scratch org alive for 30 days; only the runner-local SFDX auth file is missing
 # across CI runs, so re-logging in is enough to skip provisioning.
 AUTH_CACHE_FILE="/tmp/sfdx-auth-${SCRATCH_ORG_ALIAS}.url"
+if [ -f "$AUTH_CACHE_FILE" ] && ! grep -q '^force://' "$AUTH_CACHE_FILE"; then
+  echo "Cached auth for $SCRATCH_ORG_ALIAS is not an SFDX auth URL — discarding"
+  rm -f "$AUTH_CACHE_FILE"
+fi
 if [ -s "$AUTH_CACHE_FILE" ]; then
   echo "Found cached auth for $SCRATCH_ORG_ALIAS — attempting restore"
   if sf org login sfdx-url --alias "$SCRATCH_ORG_ALIAS" --set-default --sfdx-url-stdin < "$AUTH_CACHE_FILE" \
@@ -170,7 +174,13 @@ echo "Running Apex Tests"
 sf apex run test --test-level RunLocalTests --wait 30 --code-coverage --result-format human
 
 echo "Caching auth URL for reuse across CI runs"
-sf org display --target-org "$SCRATCH_ORG_ALIAS" --verbose --json | jq -r .result.sfdxAuthUrl > "$AUTH_CACHE_FILE"
+# Note: `sf org display --verbose` redacts sfdxAuthUrl (seen on CLI 2.161) — only
+# `sf org auth show-sfdx-auth-url` still returns it.
+AUTH_URL=$(sf org auth show-sfdx-auth-url --target-org "$SCRATCH_ORG_ALIAS" --json 2>/dev/null | jq -r '.result.sfdxAuthUrl // empty')
+case "$AUTH_URL" in
+  force://*) echo "$AUTH_URL" > "$AUTH_CACHE_FILE" ;;
+  *) echo "WARNING: No SFDX auth URL available — not caching"; rm -f "$AUTH_CACHE_FILE" ;;
+esac
 
 if [ "$HEADLESS" != "true" ]; then
   echo ""
