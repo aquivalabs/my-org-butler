@@ -77,7 +77,7 @@ public virtual with sharing class DataLibrary {
         QueryResult queryResult = queryCdp(
             'SELECT DISTINCT c.SourceRecordId__c ' +
             'FROM hybrid_search(TABLE(' + searchIndex + '), \'' + escapedQuery + '\', \'\', ' + topK + ') h ' +
-            'JOIN ' + chunkDmo + ' c ON h.SourceRecordId__c = c.RecordId__c ' +
+            'JOIN ' + chunkDmo + ' c ON h.RecordId__c = c.RecordId__c ' +
             'WHERE h.hybrid_score__c >= ' + threshold + ' ' +
             'LIMIT ' + topK
         );
@@ -104,7 +104,7 @@ public virtual with sharing class DataLibrary {
         return queryCdp(
             'SELECT c.SourceRecordId__c, c.Chunk__c ' +
             'FROM hybrid_search(TABLE(' + searchIndex + '), \'' + escapedQuery + '\', \'\', ' + topK + ') h ' +
-            'JOIN ' + chunkDmo + ' c ON h.SourceRecordId__c = c.RecordId__c ' +
+            'JOIN ' + chunkDmo + ' c ON h.RecordId__c = c.RecordId__c ' +
             'WHERE h.hybrid_score__c >= ' + threshold + ' ' +
             'LIMIT ' + topK
         );
