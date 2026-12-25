@@ -26,7 +26,13 @@ fi
 echo "Creating Data Library"
 LIB_ID=$(sf api request rest "$ADL" | jq -r '(.dataLibraries // .libraries // [])[] | select(.developerName=="MyOrgButlerLibrary") | .libraryId' | head -n1)
 if [ -z "$LIB_ID" ]; then
-  LIB_ID=$(sf agent adl create --name MyOrgButlerLibrary --developer-name MyOrgButlerLibrary --source-type sfdrive --index-mode enhanced --json | jq -r '.result.libraryId')
+  # Note: --description is mandatory since CLI 2.162 ("'description' is required").
+  CREATED=$(sf agent adl create --name MyOrgButlerLibrary --developer-name MyOrgButlerLibrary --description "Company documents the Butler searches with Search Data Library" --source-type sfdrive --index-mode enhanced --json)
+  LIB_ID=$(echo "$CREATED" | jq -r '.result.libraryId // empty')
+fi
+if [ -z "$LIB_ID" ]; then
+  echo "ERROR: Could not create the Data Library: $(echo "$CREATED" | jq -r '.message // .')"
+  exit 1
 fi
 
 # Note: 'adl upload' (unlike 'adl file add') also triggers indexing and waits for the retriever.
