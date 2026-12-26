@@ -40,35 +40,52 @@ wait_for_deploy_queue() {
   local busy
   for _ in $(seq 1 120); do
     busy=$(sf data query --use-tooling-api --query "SELECT COUNT() FROM DeployRequest WHERE Status IN ('Pending','InProgress')" --json 2>/dev/null | jq -r '.result.totalSize')
-    if [ "$busy" = "0" ]; then
-      return 0
-    fi
-    echo "  $busy deployment(s) still queued or running in the org — waiting"
+    case "$busy" in
+      0) return 0 ;;
+      ''|null) echo "  could not read the deploy queue — retrying" ;;
+      *) echo "  $busy deployment(s) still queued or running in the org — waiting" ;;
+    esac
     sleep 15
   done
   echo "ERROR: Deploy queue did not drain within 30 minutes"
   return 1
 }
 
+latest_user_deploy() {
+  sf data query --use-tooling-api --query "SELECT Id, Status FROM DeployRequest WHERE CreatedBy.Name != 'Automated Process' ORDER BY CreatedDate DESC LIMIT 1" --json 2>/dev/null | jq -r ".result.records[0].$1 // empty"
+}
+
+bot_versions() {
+  sf data query --query "SELECT COUNT() FROM BotVersion WHERE BotDefinition.DeveloperName='$1'" --json 2>/dev/null | jq -r '.result.totalSize // empty'
+}
+
 # Note: `sf agent publish` ends with its own bundle deploy and gives up after 10
 # minutes when that deploy is queued behind a background package install. The
-# BotVersion exists by then and the queued deploy still completes org-side, so a
-# failed publish is only fatal if that deploy did not succeed. Never re-publish:
-# that creates a duplicate version.
+# BotVersion exists by then and the queued deploy still completes org-side. So a
+# failed publish counts as done only if it left a new deploy that succeeded and a
+# new BotVersion. Never re-publish: that creates a duplicate version.
 publish_agent() {
+  local agent=$1
   wait_for_deploy_queue || exit 1
-  if ! sf agent publish authoring-bundle --api-name MyOrgButler --skip-retrieve; then
-    echo "Publish did not return cleanly — waiting for its queued deploy to finish"
+  local deploy_before versions_before
+  deploy_before=$(latest_user_deploy Id)
+  versions_before=$(bot_versions "$agent")
+  if ! sf agent publish authoring-bundle --api-name "$agent" --skip-retrieve; then
+    echo "Publish of $agent did not return cleanly — waiting for its queued deploy to finish"
     wait_for_deploy_queue || exit 1
-    local status
-    status=$(sf data query --use-tooling-api --query "SELECT Status FROM DeployRequest WHERE CreatedBy.Name != 'Automated Process' ORDER BY CreatedDate DESC LIMIT 1" --json | jq -r '.result.records[0].Status')
-    local versions
-    versions=$(sf data query --query "SELECT COUNT() FROM BotVersion WHERE BotDefinition.DeveloperName='MyOrgButler'" --json | jq -r '.result.totalSize')
-    if [ "$status" != "Succeeded" ] || [ "$versions" = "0" ]; then
-      echo "ERROR: Publish failed (bundle deploy: $status, bot versions: $versions)"
+    local deploy_after status versions_after
+    deploy_after=$(latest_user_deploy Id)
+    status=$(latest_user_deploy Status)
+    if [ "$deploy_after" = "$deploy_before" ]; then
+      status=""
+    fi
+    versions_after=$(bot_versions "$agent")
+    if [ "$status" != "Succeeded" ] \
+       || [ "${versions_after:-0}" -le "${versions_before:-0}" ]; then
+      echo "ERROR: Publish of $agent failed (new bundle deploy: ${status:-none}, bot versions: ${versions_before:-0} -> ${versions_after:-0})"
       exit 1
     fi
-    echo "Publish completed org-side"
+    echo "Publish of $agent completed org-side"
   fi
 }
 
@@ -129,7 +146,7 @@ if [ "$NAMESPACE" = "false" ]; then
   execute sf project deploy start --source-dir unpackaged/main/default/aiAuthoringBundles --concise --ignore-conflicts
 
   echo "Publishing My Org Butler from Agent Script bundle"
-  publish_agent
+  publish_agent MyOrgButler
 
   echo "Activate My Org Butler"
   execute bash `dirname $0`/activate-agent.sh MyOrgButler
@@ -151,7 +168,7 @@ else
   execute sf project deploy start --source-dir unpackaged/main/default/aiAuthoringBundles --concise --ignore-conflicts
 
   echo "Publishing My Org Butler from Agent Script bundle"
-  publish_agent
+  publish_agent MyOrgButler
 
   echo "Activate My Org Butler"
   execute bash `dirname $0`/activate-agent.sh MyOrgButler
@@ -192,8 +209,8 @@ if [ "$HEADLESS" != "true" ]; then
   echo "=================== MANUAL SETUP ==================="
   echo " 1. Setup > Audit > Einstein Generative AI: enable Agent Analytics + Session Tracing"
   echo " 2. Skipped Tavily key? Set it on External Credential > TavilyApi"
-  echo " 3. Third-party agent (Claude Code): activate the MCP server, register the agent"
-  echo " Details for every step: docs/scratch-org-manual-setup.md"
+  echo " 3-6. Third-party agent (Claude Code): activate the MCP server, register the agent"
+  echo " Step numbers and details: docs/scratch-org-manual-setup.md"
   echo "===================================================="
   sf org open
   read -p "Press Enter when done (or to skip)..."

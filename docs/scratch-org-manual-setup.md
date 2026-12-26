@@ -1,11 +1,15 @@
 # Scratch org: manual setup steps
 
-`./scripts/create-scratch-org.sh` builds the org, but Salesforce offers no API for the
-steps below. Do them in the browser after the script opens the org.
+`./scripts/create-scratch-org.sh` builds the org. The steps below are left for you: most
+have no API, so do them in the browser after the script opens the org.
 
 Run the script with a clean working tree. It rewrites source files to strip the
 namespace and restores them with `git checkout`, so it refuses to start when
 `git status` shows changes.
+
+The script caches the org login in `/tmp/sfdx-auth-<alias>.url`. While that file exists
+and the org is alive, a rerun logs in to the existing org and stops. Delete the file to
+get a fresh org.
 
 | # | Step | Needed for |
 |---|------|------------|
@@ -51,9 +55,6 @@ The script already did this part (`scripts/setup-third-party-agent.sh`):
 Registration itself cannot be scripted. A registered agent is a managed External Client
 App, and the Metadata API rejects it with "A managed external client app can't be
 created or updated from the metadata API".
-
-Steps 5 and 6 follow the Salesforce documentation and have not been run end to end in
-this repo yet. Correct this file if a value turns out different.
 
 ### 3. Activate the hosted MCP server
 

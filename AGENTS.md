@@ -111,6 +111,10 @@ Smoke-test channel:
     `docs/scratch-org-manual-setup.md`.
 11. **`sf org display` redacts `accessToken` and `sfdxAuthUrl`** (CLI 2.161). Use
     `sf org auth show-access-token` / `show-sfdx-auth-url`.
+12. **Search index keys: join hits to chunks on `RecordId__c`.** In indexes built after
+    the 2026-07-22 pipeline switch, the index row's `RecordId__c` is the chunk id and
+    `SourceRecordId__c` is the file path (`<libId>/<file>`). `DataLibrary.cls` joins
+    `h.RecordId__c = c.RecordId__c`. The key layout of older indexes is unknown.
 
 ## Deploying
 
@@ -174,3 +178,5 @@ the namespace strip. The scratch org is namespaceless; `create-scratch-org.sh` s
       fails silently for PDFs in scratch orgs. Untested workaround: upload `.txt`
       (bypasses preprocessing). Diagnose with `sf agent adl status --include-artifacts`
       and `/services/data/v66.0/ssot/search-index`.
+      Did not reproduce on 2026-12-25: a fresh scratch org indexed `policy.pdf` into 7
+      chunks within about three minutes. One run only — close this after a second.

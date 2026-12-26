@@ -41,7 +41,11 @@ if [ -z "$SCOPE_ID" ]; then
 fi
 
 for OBJECT in $READABLE_OBJECTS; do
-  EXISTING=$(tooling_query "SELECT COUNT() FROM ScopedAccessRule WHERE ParentId='$SCOPE_ID' AND Resource='/sobjects/$OBJECT' AND Action='Read'" | jq -r '.result.totalSize')
+  EXISTING=$(tooling_query "SELECT COUNT() FROM ScopedAccessRule WHERE ParentId='$SCOPE_ID' AND Resource='/sobjects/$OBJECT' AND Action='Read' AND Effect='Allow'" | jq -r '.result.totalSize // empty')
+  if [ -z "$EXISTING" ]; then
+    echo "ERROR: Could not read the rules of scope $SCOPE_NAME"
+    exit 1
+  fi
   if [ "$EXISTING" = "0" ]; then
     RESPONSE=$(tooling_create ScopedAccessRule "{\"ParentId\":\"$SCOPE_ID\",\"Effect\":\"Allow\",\"Action\":\"Read\",\"Resource\":\"/sobjects/$OBJECT\"}")
     if [ "$(echo "$RESPONSE" | jq -r '.success? // false' 2>/dev/null)" != "true" ]; then
@@ -56,6 +60,9 @@ echo "Making sure the org user has a password"
 # Note: The hosted MCP server sends scratch org users to test.salesforce.com, which
 # needs username + password. Scratch org users have none until one is generated.
 if ! sf org auth show-user-password --target-org "$ORG" --json >/dev/null 2>&1; then
-  sf org generate password --target-org "$ORG" >/dev/null 2>&1
+  if ! sf org generate password --target-org "$ORG" >/dev/null 2>&1; then
+    echo "ERROR: Could not generate a password for the org user"
+    exit 1
+  fi
 fi
 echo "  show it with: sf org auth show-user-password --target-org $ORG"
