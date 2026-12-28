@@ -23,10 +23,56 @@ if [ -n "$TAVILY_API_KEY" ]; then
      --body "{\"externalCredential\":\"TavilyApi\",\"principalName\":\"ApiKey\",\"principalType\":\"NamedPrincipal\",\"credentials\":{\"ApiKey\":{\"value\":\"$TAVILY_API_KEY\",\"encrypted\":true}}}"
 fi
 
+find_library() {
+  sf api request rest "$ADL" | jq -r '(.dataLibraries // .libraries // [])[] | select(.developerName=="MyOrgButlerLibrary") | .libraryId' | head -n1
+}
+
+create_library() {
+  # Note: --description is mandatory since CLI 2.162 ("'description' is required").
+  CREATED=$(sf agent adl create --name MyOrgButlerLibrary --developer-name MyOrgButlerLibrary --description "Company documents the Butler searches with Search Data Library" --source-type sfdrive --index-mode enhanced --json) || true
+  echo "$CREATED" | jq -r '.result.libraryId // empty'
+}
+
+# Prints SUCCESS or FAILED once the library's Data Lake Object stage has settled.
+data_lake_stage() {
+  local stage
+  for _ in $(seq 1 30); do
+    stage=$(sf agent adl status --library-id "$1" --json 2>/dev/null | jq -r '.result.indexingStatus.stageDetails[]? | select(.name=="DATA_LAKE_OBJECT") | .status')
+    case "$stage" in
+      SUCCESS|FAILED) echo "$stage"; return ;;
+    esac
+    sleep 10
+  done
+  echo "TIMEOUT"
+}
+
+# Note: For some minutes after Data Cloud is provisioned, a new library fails its Data
+# Lake Object stage with ADL_DC_INSUFFICIENT_ACCESS although both gates above pass. The
+# failure is final for that library and blocks every upload, so delete it and try again.
 echo "Creating Data Library"
-LIB_ID=$(sf api request rest "$ADL" | jq -r '(.dataLibraries // .libraries // [])[] | select(.developerName=="MyOrgButlerLibrary") | .libraryId' | head -n1)
+for ATTEMPT in $(seq 1 10); do
+  LIB_ID=$(find_library)
+  if [ -z "$LIB_ID" ]; then
+    LIB_ID=$(create_library)
+  fi
+  if [ -z "$LIB_ID" ]; then
+    echo "ERROR: Could not create the Data Library: $(echo "$CREATED" | jq -r '.message // .')"
+    exit 1
+  fi
+
+  STAGE=$(data_lake_stage "$LIB_ID")
+  if [ "$STAGE" = "SUCCESS" ]; then
+    break
+  fi
+
+  echo "  Library $LIB_ID is not usable (Data Lake Object stage: $STAGE) — deleting it, retrying in 120s ($ATTEMPT/10)"
+  sf agent adl delete --library-id "$LIB_ID" --json >/dev/null
+  LIB_ID=""
+  sleep 120
+done
 if [ -z "$LIB_ID" ]; then
-  LIB_ID=$(sf agent adl create --name MyOrgButlerLibrary --developer-name MyOrgButlerLibrary --source-type sfdrive --index-mode enhanced --json | jq -r '.result.libraryId')
+  echo "ERROR: Data Cloud did not accept a Data Library after 10 attempts"
+  exit 1
 fi
 
 # Note: 'adl upload' (unlike 'adl file add') also triggers indexing and waits for the retriever.
