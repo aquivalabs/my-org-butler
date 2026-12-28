@@ -106,9 +106,10 @@ Smoke-test channel:
 10. **Headless Toolkit agent registrations are UI-only.** A registered third-party agent
     is a managed External Client App (`AiAgent_<name>`); the Metadata API refuses to
     create it, and a plain External Client App is refused the `MCP` OAuth scope. Scopes
-    (`ScopedAccess`, `ScopedAccessRule`) are Tooling API records —
-    `scripts/setup-third-party-agent.sh` creates them. Manual part:
-    `docs/scratch-org-manual-setup.md`.
+    (`ScopedAccess`) are normal metadata in `unpackaged/main/default/scopedAccesses`. The
+    type needs API v68.0 (hence `sourceApiVersion`) and is missing from the CLI registry
+    (2.162), hence `registryCustomizations` in `sfdx-project.json` — drop that entry once
+    the CLI knows the type. Manual part: `docs/scratch-org-manual-setup.md`.
 11. **`sf org display` redacts `accessToken` and `sfdxAuthUrl`** (CLI 2.161). Use
     `sf org auth show-access-token` / `show-sfdx-auth-url`.
 12. **Search index keys: join hits to chunks on `RecordId__c`.** In indexes built after

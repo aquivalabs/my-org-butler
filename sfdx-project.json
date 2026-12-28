@@ -31,7 +31,24 @@
   "name": "my-org-butler",
   "namespace": "aquiva_os",
   "sfdcLoginUrl": "https://login.salesforce.com",
-  "sourceApiVersion": "66.0",
+  "sourceApiVersion": "68.0",
+  "registryCustomizations": {
+    "types": {
+      "scopedaccess": {
+        "id": "scopedaccess",
+        "name": "ScopedAccess",
+        "suffix": "scopedAccess",
+        "directoryName": "scopedAccesses",
+        "inFolder": false,
+        "strictDirectoryName": false
+      }
+    },
+    "suffixes": {
+      "scopedAccess": "scopedaccess"
+    },
+    "strictDirectoryNames": {},
+    "childTypes": {}
+  },
   "packageAliases": {
     "app-foundations@LATEST": "04tVI000000L3ZBYA0",
     "my-org-butler": "0HoVI0000002h2T0AQ",

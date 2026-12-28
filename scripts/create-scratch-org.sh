@@ -51,12 +51,13 @@ wait_for_deploy_queue() {
   return 1
 }
 
+# Prints "<Id> <Status>" of the newest deployment a user (not the platform) started.
 latest_user_deploy() {
-  sf data query --use-tooling-api --query "SELECT Id, Status FROM DeployRequest WHERE CreatedBy.Name != 'Automated Process' ORDER BY CreatedDate DESC LIMIT 1" --json 2>/dev/null | jq -r ".result.records[0].$1 // empty"
+  sf data query --use-tooling-api --query "SELECT Id, Status FROM DeployRequest WHERE CreatedBy.Name != 'Automated Process' ORDER BY CreatedDate DESC LIMIT 1" --json 2>/dev/null | jq -r '.result.records[0] | "\(.Id) \(.Status)"'
 }
 
 bot_versions() {
-  sf data query --query "SELECT COUNT() FROM BotVersion WHERE BotDefinition.DeveloperName='$1'" --json 2>/dev/null | jq -r '.result.totalSize // empty'
+  sf data query --query "SELECT COUNT() FROM BotVersion WHERE BotDefinition.DeveloperName='$1'" --json 2>/dev/null | jq -r '.result.totalSize // 0'
 }
 
 # Note: `sf agent publish` ends with its own bundle deploy and gives up after 10
@@ -67,26 +68,23 @@ bot_versions() {
 publish_agent() {
   local agent=$1
   wait_for_deploy_queue || exit 1
-  local deploy_before versions_before
-  deploy_before=$(latest_user_deploy Id)
-  versions_before=$(bot_versions "$agent")
-  if ! sf agent publish authoring-bundle --api-name "$agent" --skip-retrieve; then
-    echo "Publish of $agent did not return cleanly — waiting for its queued deploy to finish"
-    wait_for_deploy_queue || exit 1
-    local deploy_after status versions_after
-    deploy_after=$(latest_user_deploy Id)
-    status=$(latest_user_deploy Status)
-    if [ "$deploy_after" = "$deploy_before" ]; then
-      status=""
-    fi
-    versions_after=$(bot_versions "$agent")
-    if [ "$status" != "Succeeded" ] \
-       || [ "${versions_after:-0}" -le "${versions_before:-0}" ]; then
-      echo "ERROR: Publish of $agent failed (new bundle deploy: ${status:-none}, bot versions: ${versions_before:-0} -> ${versions_after:-0})"
-      exit 1
-    fi
-    echo "Publish of $agent completed org-side"
+  local deploy_before=$(latest_user_deploy)
+  local versions_before=$(bot_versions "$agent")
+
+  if sf agent publish authoring-bundle --api-name "$agent" --skip-retrieve; then
+    return
   fi
+
+  echo "Publish of $agent did not return cleanly — waiting for its queued deploy to finish"
+  wait_for_deploy_queue || exit 1
+  local deploy_after=$(latest_user_deploy)
+  local versions_after=$(bot_versions "$agent")
+
+  if [ "$deploy_after" = "$deploy_before" ] || [[ "$deploy_after" != *" Succeeded" ]] || [ "$versions_after" -le "$versions_before" ]; then
+    echo "ERROR: Publish of $agent failed (latest deploy: $deploy_after, bot versions: $versions_before -> $versions_after)"
+    exit 1
+  fi
+  echo "Publish of $agent completed org-side"
 }
 
 # HEADLESS=true skips steps that require human interaction or a populated Data Library.
@@ -136,60 +134,42 @@ if [ "$NAMESPACE" = "false" ]; then
 
   # Note: Restore source even if deploy fails — namespace stripping rewrites files in place
   trap 'echo "Restoring namespace in source"; git checkout -- sfdx-project.json force-app/ unpackaged/ scripts/' EXIT
-
-  echo "Pushing changes to scratch org"
-  execute sf project deploy start --source-dir force-app --concise --ignore-conflicts
-
-  # Note: bundle first, then publish + activate, then the rest of unpackaged —
-  # the AgentAccess permset and the AiTestingDefinitions need the published agent.
-  echo "Deploying Agent Script bundle"
-  execute sf project deploy start --source-dir unpackaged/main/default/aiAuthoringBundles --concise --ignore-conflicts
-
-  echo "Publishing My Org Butler from Agent Script bundle"
-  publish_agent MyOrgButler
-
-  echo "Activate My Org Butler"
-  execute bash `dirname $0`/activate-agent.sh MyOrgButler
-
-  echo "Pushing unpackaged changes to scratch org"
-  execute sf project deploy start --source-dir unpackaged --concise --ignore-conflicts
-
-  echo "Restoring namespace in source"
-  git checkout -- sfdx-project.json force-app/ unpackaged/ scripts/
-  trap - EXIT
 else
   echo "Installing dependencies"
   execute sf package install --package "app-foundations@LATEST" --publish-wait 3 --wait 10
+fi
 
-  echo "Pushing changes to scratch org"
-  execute sf project deploy start --source-dir force-app --concise --ignore-conflicts
+echo "Pushing changes to scratch org"
+execute sf project deploy start --source-dir force-app --concise --ignore-conflicts
 
-  echo "Deploying Agent Script bundle"
-  execute sf project deploy start --source-dir unpackaged/main/default/aiAuthoringBundles --concise --ignore-conflicts
+# Note: bundle first, then publish + activate, then the rest of unpackaged —
+# the AgentAccess permset and the AiTestingDefinitions need the published agent.
+echo "Deploying Agent Script bundle"
+execute sf project deploy start --source-dir unpackaged/main/default/aiAuthoringBundles --concise --ignore-conflicts
 
-  echo "Publishing My Org Butler from Agent Script bundle"
-  publish_agent MyOrgButler
+echo "Publishing My Org Butler from Agent Script bundle"
+publish_agent MyOrgButler
 
-  echo "Activate My Org Butler"
-  execute bash `dirname $0`/activate-agent.sh MyOrgButler
+echo "Activate My Org Butler"
+execute bash `dirname $0`/activate-agent.sh MyOrgButler
 
-  echo "Pushing unpackaged changes to scratch org"
-  execute sf project deploy start --source-dir unpackaged --concise --ignore-conflicts
+echo "Pushing unpackaged changes to scratch org"
+execute sf project deploy start --source-dir unpackaged --concise --ignore-conflicts
+
+if [ "$NAMESPACE" = "false" ]; then
+  echo "Restoring namespace in source"
+  git checkout -- sfdx-project.json force-app/ unpackaged/ scripts/
+  trap - EXIT
 fi
 
 echo "Assigning permissions"
-execute sf org assign permset --name MyOrgButlerUser --name AgentAccess
-
-echo "Preparing the org for a third-party agent (Headless Toolkit)"
-# Note: Not fatal — the Headless Toolkit is not available in every org and nothing
-# else in this script depends on it.
-bash `dirname $0`/setup-third-party-agent.sh "$SCRATCH_ORG_ALIAS" || echo "WARNING: Headless Toolkit prep failed — see docs/scratch-org-manual-setup.md"
+execute sf org assign permset --name MyOrgButlerUser --name AgentAccess --name HeadlessToolkitManage
 
 echo "Creating Sample Data"
 sf apex run --file scripts/create-sample-data.apex
 
 echo "Uploading Proposal to Acme Opportunity"
-OPP_ID=$(sf data query --query "SELECT Id FROM Opportunity WHERE Name='Acme Q1 Expansion Deal' LIMIT 1" --json | grep -o '"Id": "[^"]*"' | head -1 | cut -d'"' -f4)
+OPP_ID=$(sf data query --query "SELECT Id FROM Opportunity WHERE Name='Acme Q1 Expansion Deal' LIMIT 1" --json | jq -r '.result.records[0].Id')
 sf data create file --file "scripts/data/proposal.pdf" --title "Acme Q1 Expansion Proposal" --parent-id "$OPP_ID"
 
 echo "Running Apex Tests"
@@ -222,7 +202,3 @@ if [ "$HEADLESS" != "true" ]; then
   mkdir -p /tmp/ae && rm -f /tmp/ae/*.json
   sf agent test run --api-name AgentRegression --wait 30 --result-format json > /tmp/ae/AgentRegression_run1.json 2>&1
 fi
-
-echo "Running SFX Scanner with Security, AppExchange and Coding Standards"
-#sf code-analyzer run --rule-selector "Recommended:Security" "AppExchange" "flow" "sfge" --output-file security-review/code-analyzer-security.csv --target force-app --target unpackaged
-#sf code-analyzer run --config-file code-analyzer.yaml --rule-selector "PMD:OpinionatedSalesforce" --output-file security-review/code-analyzer-cleancode.csv --target force-app --target unpackaged
