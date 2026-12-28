@@ -35,10 +35,11 @@ sed_inplace() {
 
 # Note: Data Cloud provisioning installs managed packages (ssot, ~11 min) in the
 # background. The org runs one deployment at a time, so anything we deploy
-# meanwhile sits Pending behind that install.
+# meanwhile sits Pending behind that install. Salesforce has left that install
+# queued for 25 minutes before starting it, hence the 60 minute limit.
 wait_for_deploy_queue() {
   local busy
-  for _ in $(seq 1 120); do
+  for _ in $(seq 1 240); do
     busy=$(sf data query --use-tooling-api --query "SELECT COUNT() FROM DeployRequest WHERE Status IN ('Pending','InProgress')" --json 2>/dev/null | jq -r '.result.totalSize')
     case "$busy" in
       0) return 0 ;;
@@ -47,7 +48,7 @@ wait_for_deploy_queue() {
     esac
     sleep 15
   done
-  echo "ERROR: Deploy queue did not drain within 30 minutes"
+  echo "ERROR: Deploy queue did not drain within 60 minutes"
   return 1
 }
 
