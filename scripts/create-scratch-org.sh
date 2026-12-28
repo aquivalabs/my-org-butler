@@ -121,8 +121,10 @@ execute sf org create scratch --alias $SCRATCH_ORG_ALIAS --set-default --definit
 echo "Make sure Org user is english with German timezone and formats"
 sf data update record --sobject User --where "Name='User User'" --values "LanguageLocaleKey='en_US' TimeZoneSidKey='Europe/Berlin' LocaleSidKey='de_DE_EURO'"
 
-echo "Enabling Prompt Builder"
-execute sf org assign permset --name EinsteinGPTPromptTemplateManager --name AgentPlatformBuilder
+echo "Enabling Prompt Builder and the Headless Toolkit"
+# Note: Without HeadlessToolkitManage the ScopedAccess in unpackaged fails to deploy
+# with "An unexpected error occurred".
+execute sf org assign permset --name EinsteinGPTPromptTemplateManager --name AgentPlatformBuilder --name HeadlessToolkitManage
 
 if [ "$NAMESPACE" = "false" ]; then
   echo "Deploying base package shims (no-namespace mode)"
@@ -163,7 +165,7 @@ if [ "$NAMESPACE" = "false" ]; then
 fi
 
 echo "Assigning permissions"
-execute sf org assign permset --name MyOrgButlerUser --name AgentAccess --name HeadlessToolkitManage
+execute sf org assign permset --name MyOrgButlerUser --name AgentAccess
 
 echo "Creating Sample Data"
 sf apex run --file scripts/create-sample-data.apex

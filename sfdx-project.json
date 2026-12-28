@@ -38,16 +38,12 @@
         "id": "scopedaccess",
         "name": "ScopedAccess",
         "suffix": "scopedAccess",
-        "directoryName": "scopedAccesses",
-        "inFolder": false,
-        "strictDirectoryName": false
+        "directoryName": "scopedAccesses"
       }
     },
     "suffixes": {
       "scopedAccess": "scopedaccess"
-    },
-    "strictDirectoryNames": {},
-    "childTypes": {}
+    }
   },
   "packageAliases": {
     "app-foundations@LATEST": "04tVI000000L3ZBYA0",
