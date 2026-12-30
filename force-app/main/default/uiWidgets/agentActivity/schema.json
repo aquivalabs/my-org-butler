@@ -1,0 +1,162 @@
+{
+  "title": "Agent Activity",
+  "description": "Agent tool calls read from the Data Cloud agent tracing data: a headline, statistics, calls per agent and tool, and one row per call.",
+  "type": "object",
+  "properties": {
+    "attributes": {
+      "lightning:type": "lightning__objectType",
+      "properties": {
+        "headline": {
+          "title": "Headline",
+          "description": "Summary line, for example 10 recent agent calls, 2 failed or rejected.",
+          "lightning:type": "lightning__textType"
+        },
+        "hasCalls": {
+          "title": "Has Calls",
+          "description": "True when at least one call is listed.",
+          "lightning:type": "lightning__booleanType"
+        },
+        "isEmpty": {
+          "title": "Is Empty",
+          "description": "True when no call is listed.",
+          "lightning:type": "lightning__booleanType"
+        },
+        "calls": {
+          "title": "Calls",
+          "description": "The listed calls, newest first.",
+          "lightning:type": "lightning__listType",
+          "items": {
+            "lightning:type": "lightning__objectType",
+            "properties": {
+              "timeLabel": {
+                "title": "Time Label",
+                "description": "When the call started.",
+                "lightning:type": "lightning__textType"
+              },
+              "agent": {
+                "title": "Agent",
+                "description": "My Org Butler or the name of the MCP client.",
+                "lightning:type": "lightning__textType"
+              },
+              "channel": {
+                "title": "Channel",
+                "description": "Agentforce or MCP.",
+                "lightning:type": "lightning__textType"
+              },
+              "tool": {
+                "title": "Tool",
+                "description": "Name of the action or MCP tool that was called.",
+                "lightning:type": "lightning__textType"
+              },
+              "detail": {
+                "title": "Detail",
+                "description": "HTTP method and path of the API call an MCP tool made.",
+                "lightning:type": "lightning__textType"
+              },
+              "hasDetail": {
+                "title": "Has Detail",
+                "description": "True when detail is filled.",
+                "lightning:type": "lightning__booleanType"
+              },
+              "outcome": {
+                "title": "Outcome",
+                "description": "OK, Failed or Rejected with the HTTP status.",
+                "lightning:type": "lightning__textType"
+              },
+              "isOk": {
+                "title": "Is Ok",
+                "description": "True when the call succeeded.",
+                "lightning:type": "lightning__booleanType"
+              },
+              "isFailure": {
+                "title": "Is Failure",
+                "description": "True when the call failed or was rejected.",
+                "lightning:type": "lightning__booleanType"
+              }
+            }
+          }
+        },
+        "hasStats": {
+          "title": "Has Stats",
+          "description": "True when the statistics are filled.",
+          "lightning:type": "lightning__booleanType"
+        },
+        "successPercent": {
+          "title": "Success Percent",
+          "description": "Share of successful calls among all calls that were read, 0 to 100.",
+          "lightning:type": "lightning__numberType"
+        },
+        "successLabel": {
+          "title": "Success Label",
+          "description": "Success percent as text, for example 88%.",
+          "lightning:type": "lightning__textType"
+        },
+        "totalLabel": {
+          "title": "Total Label",
+          "description": "Number of calls that were read.",
+          "lightning:type": "lightning__textType"
+        },
+        "failedLabel": {
+          "title": "Failed Label",
+          "description": "Number of failed or rejected calls among them.",
+          "lightning:type": "lightning__textType"
+        },
+        "agentsLabel": {
+          "title": "Agents Label",
+          "description": "Number of different agents among them.",
+          "lightning:type": "lightning__textType"
+        },
+        "agents": {
+          "title": "Agents",
+          "description": "Calls per agent, largest first.",
+          "lightning:type": "lightning__listType",
+          "items": {
+            "lightning:type": "lightning__objectType",
+            "properties": {
+              "label": {
+                "title": "Label",
+                "description": "Name of the agent or tool.",
+                "lightning:type": "lightning__textType"
+              },
+              "countLabel": {
+                "title": "Count Label",
+                "description": "Number of calls as text, for example 12 calls.",
+                "lightning:type": "lightning__textType"
+              },
+              "percent": {
+                "title": "Percent",
+                "description": "Share of all calls, 0 to 100.",
+                "lightning:type": "lightning__numberType"
+              }
+            }
+          }
+        },
+        "tools": {
+          "title": "Tools",
+          "description": "Calls per tool, largest first.",
+          "lightning:type": "lightning__listType",
+          "items": {
+            "lightning:type": "lightning__objectType",
+            "properties": {
+              "label": {
+                "title": "Label",
+                "description": "Name of the agent or tool.",
+                "lightning:type": "lightning__textType"
+              },
+              "countLabel": {
+                "title": "Count Label",
+                "description": "Number of calls as text, for example 12 calls.",
+                "lightning:type": "lightning__textType"
+              },
+              "percent": {
+                "title": "Percent",
+                "description": "Share of all calls, 0 to 100.",
+                "lightning:type": "lightning__numberType"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

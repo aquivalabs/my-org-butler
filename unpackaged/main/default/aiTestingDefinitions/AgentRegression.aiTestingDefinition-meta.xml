@@ -214,4 +214,18 @@
             <expectedValue>Shows StageName for each opportunity and sorts by Amount descending, following the stored custom instructions</expectedValue>
         </scorer>
     </testCase>
+    <testCase>
+        <number>16</number>
+        <inputs>
+            <utterance>what did the agents do in this org recently?</utterance>
+        </inputs>
+        <scorer>
+            <name>action_sequence_match</name>
+            <expectedValue>[&apos;LoadCustomInstructions&apos;,&apos;ShowAgentActivity&apos;]</expectedValue>
+        </scorer>
+        <scorer>
+            <name>bot_response_rating</name>
+            <expectedValue>Reports recent agent tool calls with their outcome, or states that no agent calls were found in the tracing data</expectedValue>
+        </scorer>
+    </testCase>
 </AiTestingDefinition>

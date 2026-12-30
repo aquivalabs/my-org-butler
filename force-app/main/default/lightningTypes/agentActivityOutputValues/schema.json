@@ -1,0 +1,14 @@
+{
+  "title": "Agent Activity Output Values",
+  "description": "Output of the Show Agent Activity action when it is called as an MCP tool.",
+  "type": "object",
+  "lightning:type": "lightning__objectType",
+  "unevaluatedProperties": false,
+  "lightning:tags": ["mcp"],
+  "properties": {
+    "activity": {
+      "title": "Activity",
+      "lightning:type": "@apexClassType/c__ShowAgentActivity$Activity"
+    }
+  }
+}
