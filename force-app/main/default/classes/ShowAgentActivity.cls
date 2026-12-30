@@ -3,12 +3,6 @@
 global with sharing class ShowAgentActivity {
 
     private static final Integer DEFAULT_MAX_CALLS = 10;
-    private static final String BUTLER_ACTION = 'run.action';
-    private static final String MCP_REQUEST = 'mcp.request';
-    private static final String API_CALL = 'restApi.invoke';
-    private static final String ROUTER = 'agent_router';
-    private static final String FAILED = 'STATUS_CODE_ERROR';
-    private static final Integer MAX_SHARES = 5;
 
     private static final String SPAN_FIELDS =
         'SELECT ssot__TelemetryTrace__c, ssot__OperationName__c, ssot__StatusCode__c, ' +
@@ -20,26 +14,26 @@ global with sharing class ShowAgentActivity {
     @InvocableMethod(label='MyOrgButler: Show Agent Activity'
                      description='Show the latest tool calls of My Org Butler and of outside agents connected over MCP, read from the Data Cloud agent tracing data')
     global static List<Output> execute(List<Input> inputs) {
-        Output output = new Output();
+        List<Output> result = new List<Output>{ new Output() };
 
         try {
-            output.activity = activity(spans(inputs[0]), inputs[0]);
+            result[0].activity = activity(calls(spans(inputs[0])), inputs[0]);
         }
         catch(Exception ex) {
-            output.activity = unavailable(ex.getMessage());
+            result[0].activity = unavailable(ex.getMessage());
         }
 
-        return new List<Output>{ output };
+        return result;
     }
 
 
     // PRIVATE
 
-    private static List<Span> spans(Input input) {
-        List<Span> result = new List<Span>();
+    private static List<AgentSpan> spans(Input input) {
+        List<AgentSpan> result = new List<AgentSpan>();
 
         for(Object row : DataCloudSql.rows(spansQuery(input))) {
-            result.add(new Span((List<Object>) row));
+            result.add(new AgentSpan((List<Object>) row));
         }
 
         return result;
@@ -48,79 +42,82 @@ global with sharing class ShowAgentActivity {
 
     // Note: Butler and outside-agent spans are fetched with separate limits, so a busy butler cannot push the few outside calls out of the result
     private static String spansQuery(Input input) {
-        String butlerFilter = 'WHERE ssot__OperationName__c = \'' + BUTLER_ACTION + '\' ';
-
-        if(input.onlyFailures == true) {
-            butlerFilter += 'AND ssot__StatusCode__c = \'' + FAILED + '\' ';
-        }
-
         String result = 'SELECT * FROM (' +
-            '(' + SPAN_FIELDS + butlerFilter + NEWEST_FIRST + ' LIMIT 100) ' +
+            '(' + SPAN_FIELDS + butlerFilter(input) + NEWEST_FIRST + ' LIMIT 100) ' +
             'UNION ALL ' +
-            '(' + SPAN_FIELDS + 'WHERE ssot__OperationName__c IN (\'' + MCP_REQUEST + '\', \'' + API_CALL + '\') ' + NEWEST_FIRST + ' LIMIT 100)' +
+            '(' + SPAN_FIELDS + 'WHERE ssot__OperationName__c IN (\'' + AgentSpan.MCP_REQUEST + '\', \'' + AgentSpan.API_CALL + '\') ' + NEWEST_FIRST + ' LIMIT 100)' +
             ') AS spans ' + NEWEST_FIRST;
 
         return result;
     }
 
 
-    // Note: The listed calls stop at maxCalls, the statistics cover every call that was read
-    private static Activity activity(List<Span> spans, Input input) {
-        Activity result = new Activity();
-        result.calls = new List<Call>();
+    private static String butlerFilter(Input input) {
+        String result = 'WHERE ssot__OperationName__c = \'' + AgentSpan.BUTLER_ACTION + '\' ';
 
-        Map<String, Span> apiCalls = apiCallsByTrace(spans);
-        Integer maxCalls = maxCalls(input);
-        Statistics statistics = new Statistics();
+        if(input.onlyFailures == true) {
+            result += 'AND ssot__StatusCode__c = \'' + AgentSpan.FAILED + '\' ';
+        }
 
-        for(Span span : spans) {
+        return result;
+    }
+
+
+    private static List<Call> calls(List<AgentSpan> spans) {
+        List<Call> result = calls(spans, apiCallsByTrace(spans));
+
+        return result;
+    }
+
+
+    private static List<Call> calls(List<AgentSpan> spans, Map<String, AgentSpan> apiCalls) {
+        List<Call> result = new List<Call>();
+
+        for(AgentSpan span : spans) {
             if(span.isAgentCall()) {
-                Call call = span.asCall(apiCalls.get(span.trace));
-                statistics.add(call);
-
-                if(result.calls.size() < maxCalls && isListed(call, input)) {
-                    result.calls.add(call);
-                }
+                result.add(span.asCall(apiCalls.get(span.trace)));
             }
         }
 
+        return result;
+    }
+
+
+    private static Map<String, AgentSpan> apiCallsByTrace(List<AgentSpan> spans) {
+        Map<String, AgentSpan> result = new Map<String, AgentSpan>();
+
+        for(AgentSpan span : spans) {
+            if(span.operation == AgentSpan.API_CALL) {
+                result.put(span.trace, span);
+            }
+        }
+
+        return result;
+    }
+
+
+    // Note: The listed calls stop at maxCalls, the statistics cover every call that was read. A failures-only read skips the successful butler calls, so its statistics would be wrong
+    private static Activity activity(List<Call> calls, Input input) {
+        Activity result = new Activity();
+        result.calls = listed(calls, input);
         result.hasCalls = !result.calls.isEmpty();
         result.isEmpty = result.calls.isEmpty();
-        result.headline = headline(result.calls.size(), failures(result.calls));
+        result.headline = headline(result.calls.size(), new AgentCallStatistics(result.calls).failed);
 
-        // Note: A failures-only read skips the successful butler calls, so its statistics would be wrong
-        statistics.fill(result);
-        result.hasStats = (input.onlyFailures != true && statistics.byAgent.total > 0);
+        new AgentCallStatistics(calls).fill(result);
+        result.hasStats = (input.onlyFailures != true && !calls.isEmpty());
 
         return result;
     }
 
 
-    private static Integer failures(List<Call> calls) {
-        Integer result = 0;
+    private static List<Call> listed(List<Call> calls, Input input) {
+        List<Call> result = new List<Call>();
 
         for(Call call : calls) {
-            if(call.isFailure) {
-                result++;
+            if(result.size() < maxCalls(input) && (call.isFailure || input.onlyFailures != true)) {
+                result.add(call);
             }
-        }
-
-        return result;
-    }
-
-
-    private static Boolean isListed(Call call, Input input) {
-        Boolean result = (call.isFailure || input.onlyFailures != true);
-
-        return result;
-    }
-
-
-    private static Integer percent(Integer part, Integer total) {
-        Integer result = 0;
-
-        if(total > 0) {
-            result = Math.round(part * 100.0 / total);
         }
 
         return result;
@@ -149,19 +146,6 @@ global with sharing class ShowAgentActivity {
     }
 
 
-    private static Map<String, Span> apiCallsByTrace(List<Span> spans) {
-        Map<String, Span> result = new Map<String, Span>();
-
-        for(Span span : spans) {
-            if(span.operation == API_CALL) {
-                result.put(span.trace, span);
-            }
-        }
-
-        return result;
-    }
-
-
     private static Activity unavailable(String reason) {
         Activity result = new Activity();
         result.calls = new List<Call>();
@@ -177,168 +161,6 @@ global with sharing class ShowAgentActivity {
 
 
     // INNER
-
-    private class Span {
-        private String trace;
-        private String operation;
-        private String status;
-        private String startedAt;
-        private Map<String, Object> attributes = new Map<String, Object>();
-
-        private Span(List<Object> row) {
-            trace = (String) row[0];
-            operation = (String) row[1];
-            status = (String) row[2];
-            startedAt = (String) row[3];
-
-            if(String.isNotBlank((String) row[4])) {
-                attributes = (Map<String, Object>) JSON.deserializeUntyped((String) row[4]);
-            }
-        }
-
-        private Boolean isAgentCall() {
-            Boolean result = String.isNotBlank(tool())
-                                && (operation == MCP_REQUEST || (operation == BUTLER_ACTION && !attribute('gen_ai.tool.name').startsWith(ROUTER + ',')));
-
-            return result;
-        }
-
-        private Call asCall(Span apiCall) {
-            Call result = new Call();
-            result.timeLabel = timeLabel();
-            result.tool = tool();
-            result.detail = '';
-
-            if(operation == MCP_REQUEST) {
-                result.agent = attribute('mcp.client.name');
-                result.channel = 'MCP';
-                result.isFailure = false;
-                result.outcome = 'OK';
-
-                if(apiCall != null) {
-                    String httpStatus = apiCall.attribute('http.response.status_code');
-                    result.detail = apiCall.attribute('http.request.method') + ' ' + apiCall.attribute('url.path');
-                    result.isFailure = httpStatus >= '400';
-                    result.outcome = result.isFailure ? 'Rejected (' + httpStatus + ')' : 'OK';
-                }
-            }
-            else {
-                result.agent = 'My Org Butler';
-                result.channel = 'Agentforce';
-                result.isFailure = (status == FAILED);
-                result.outcome = result.isFailure ? 'Failed' : 'OK';
-            }
-
-            result.isOk = !result.isFailure;
-            result.hasDetail = String.isNotBlank(result.detail);
-
-            return result;
-        }
-
-        // Note: Butler spans name the tool as "<subagent>,<action>", MCP spans carry the bare tool name
-        private String tool() {
-            String result = attribute('gen_ai.tool.name');
-
-            if(operation == BUTLER_ACTION) {
-                result = result.substringAfterLast(',');
-            }
-
-            return result;
-        }
-
-        private String attribute(String name) {
-            String result = '';
-
-            if(attributes.get(name) != null) {
-                result = String.valueOf(attributes.get(name));
-            }
-
-            return result;
-        }
-
-        // Note: Data Cloud returns UTC timestamps with a varying number of fraction digits, so only the seconds part is parsed
-        private String timeLabel() {
-            String result = '';
-
-            if(startedAt != null && startedAt.length() >= 19) {
-                result = Datetime.valueOfGmt(startedAt.substring(0, 19).replace('T', ' ')).format('MMM d, HH:mm');
-            }
-
-            return result;
-        }
-    }
-
-
-    private class Statistics {
-        private Tally byAgent = new Tally();
-        private Tally byTool = new Tally();
-        private Integer failed = 0;
-
-        private void add(Call call) {
-            byAgent.add(call.agent);
-            byTool.add(call.tool);
-
-            if(call.isFailure) {
-                failed++;
-            }
-        }
-
-        private void fill(Activity activity) {
-            activity.agents = byAgent.top(MAX_SHARES);
-            activity.tools = byTool.top(MAX_SHARES);
-            activity.totalLabel = String.valueOf(byAgent.total);
-            activity.failedLabel = String.valueOf(failed);
-            activity.agentsLabel = String.valueOf(byAgent.counts.size());
-            activity.successPercent = percent(byAgent.total - failed, byAgent.total);
-            activity.successLabel = activity.successPercent + '%';
-        }
-    }
-
-
-    private class Tally {
-        private Map<String, Integer> counts = new Map<String, Integer>();
-        private Integer total = 0;
-
-        private void add(String label) {
-            Integer count = counts.containsKey(label) ? counts.get(label) : 0;
-            counts.put(label, count + 1);
-            total++;
-        }
-
-        private List<Share> top(Integer maxShares) {
-            List<Share> result = new List<Share>();
-            Map<String, Integer> remaining = counts.clone();
-
-            while(result.size() < maxShares && !remaining.isEmpty()) {
-                String largest = largest(remaining);
-                result.add(share(largest, remaining.remove(largest)));
-            }
-
-            return result;
-        }
-
-        private String largest(Map<String, Integer> remaining) {
-            String result;
-
-            for(String label : remaining.keySet()) {
-                if(result == null || remaining.get(label) > remaining.get(result)) {
-                    result = label;
-                }
-            }
-
-            return result;
-        }
-
-        private Share share(String label, Integer count) {
-            Share result = new Share();
-            result.label = label;
-            result.countLabel = count + (count == 1 ? ' call' : ' calls');
-            result.percent = percent(count, total);
-
-            return result;
-        }
-    }
-
 
     global class Input {
         @InvocableVariable(label='Max Calls' description='How many calls to show. Defaults to 10.')
