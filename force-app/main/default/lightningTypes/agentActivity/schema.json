@@ -1,0 +1,5 @@
+{
+  "title": "Agent Activity",
+  "description": "Latest agent tool calls returned by the Show Agent Activity action.",
+  "lightning:type": "@apexClassType/c__ShowAgentActivity$Activity"
+}

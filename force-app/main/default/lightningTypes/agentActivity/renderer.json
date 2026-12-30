@@ -1,0 +1,15 @@
+{
+  "renderer": {
+    "componentOverrides": {
+      "$": {
+        "definition": "@widget/c/agentActivity",
+        "attributes": {
+          "headline": "{!$attrs.headline}",
+          "hasCalls": "{!$attrs.hasCalls}",
+          "isEmpty": "{!$attrs.isEmpty}",
+          "calls": "{!$attrs.calls}"
+        }
+      }
+    }
+  }
+}

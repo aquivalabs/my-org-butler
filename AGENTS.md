@@ -7,7 +7,7 @@ standards live in `.claude/rules/`.
 ## Architecture (current)
 
 - **The agent** is `unpackaged/main/default/aiAuthoringBundles/MyOrgButler/MyOrgButler.agent`
-  (AiAuthoringBundle). One subagent (`butler`), 18 actions: 15 Apex (`apex://<Class>`),
+  (AiAuthoringBundle). One subagent (`butler`), 19 actions: 16 Apex (`apex://<Class>`),
   1 prompt template (`generatePromptResponse://AnswerFromFile`), 2 standard actions
   (`EmployeeCopilot__IdentifyRecordByName`, `EmployeeCopilot__GetRecordDetails`).
   Router (`agent_router`) transitions unconditionally to the butler via `after_reasoning`;
@@ -34,6 +34,25 @@ standards live in `.claude/rules/`.
   injects the `aquiva_os__` prefix when it regenerates the static resources, and
   `create-package-version.sh` runs it before building. (The scratch-org flow does the
   opposite — strips the namespace in create-scratch-org.sh.)
+
+- **HXL widget** (Headless Experience Layer, beta): `ShowAgentActivity` reads the agent
+  tracing DMO `ssot__TelemetryTraceSpan__dlm` and returns display-ready rows — butler
+  `run.action` spans plus outside-agent `mcp.request` spans, whose outcome comes from the
+  `restApi.invoke` span of the same trace (the MCP span itself always reports 200). The
+  card is `force-app/main/default/uiWidgets/agentActivity`; the Lightning type
+  `lightningTypes/agentActivity` binds `ShowAgentActivity$Activity` to it, and the action
+  output in the `.agent` points at the type (`complex_data_type_name: "c__agentActivity"`,
+  `is_displayable: True`). Widgets cannot compute: Apex returns every label and flag.
+  Deploy order: class → widget → Lightning type → bundle. The card renders in the
+  Agentforce panel. For outside MCP clients the custom MCP server
+  `unpackaged/main/default/mcpServerDefinitions/OrgButlerActivity` exposes the action as
+  the tool `showAgentActivity`; its `uiResource` points at the Lightning type
+  `agentActivityResult` (tagged `mcp`), which unwraps the MCP envelope
+  (`outputValues.activity.…`) for the same widget. The server is switched on in Setup →
+  MCP Servers (no API for it). The card renders in Claude. Apex called as an MCP tool
+  has no session id (`Page.sessionId` throws `UnsupportedMockSessionOperationException`),
+  so `DataCloudSql` queries through `ConnectApi.CdpQuery.querySql`, which returns text
+  HTML-escaped. Not yet checked: the `c__` prefix in the namespaced package.
 
 ## Remaining phases
 

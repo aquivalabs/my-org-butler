@@ -1,6 +1,6 @@
 # Scratch org: manual setup steps
 
-`./scripts/create-scratch-org.sh` builds the org. Six steps are left for you.
+`./scripts/create-scratch-org.sh` builds the org. Seven steps are left for you.
 
 | # | Step | Needed for | When |
 |---|------|------------|------|
@@ -10,6 +10,7 @@
 | 4 | Turn on Agent Observability (optional) | Tracing the third-party agent | Any time after |
 | 5 | Register the third-party agent | Third-party agent | Any time after |
 | 6 | Connect Claude Code | Third-party agent | Any time after |
+| 7 | Show the agent activity card in Claude Desktop (optional) | HXL card outside Salesforce | Any time after |
 
 ## Before you run the script
 
@@ -94,6 +95,44 @@ prints the username and the new password:
 
 With step 4 done, both calls appear in the Headless Toolkit App under **Observe** →
 **Agent Tracing**.
+
+## 7. Agent activity card in Claude Desktop (optional)
+
+The card that My Org Butler shows for "what did the agents do recently?" also renders in
+Claude Desktop. The script has already deployed the custom MCP server `OrgButlerActivity`
+(`unpackaged/main/default/mcpServerDefinitions`). Its one tool, `showAgentActivity`, calls
+the Apex action `ShowAgentActivity` and points at the Lightning type `agentActivityResult`,
+which draws the result with the `agentActivity` widget.
+
+Claude Code calls the same tool but prints the result as text. Only clients that support
+MCP Apps draw the card.
+
+1. Setup → **MCP Servers** → turn on `Org Butler Activity`.
+2. Register a second agent as in step 5, with these differences:
+
+   | Field | Value |
+   |-------|-------|
+   | Agent name | `Org Butler (Claude Desktop)` |
+   | Redirect URL | `https://claude.ai/api/mcp/auth_callback` |
+
+   Not yet checked: whether the scope `Org Butler Read Only` lets the tool through. It
+   only allows reads on three objects. If the call is refused, register the agent
+   without that scope.
+3. In Claude Desktop: **Customize** → **Connectors** → **Add custom connector**.
+
+   | Field | Value |
+   |-------|-------|
+   | Server URL | `https://api.salesforce.com/platform/mcp/v1/sandbox/custom/OrgButlerActivity` |
+   | OAuth Client ID | the consumer key of the new agent |
+   | OAuth Client Secret | leave empty |
+
+   On a Team or Enterprise plan only an owner can add a custom connector. A personal
+   Claude account works for a scratch org.
+
+4. Ask Claude: "What did the agents do in this org recently?"
+
+If Claude still shows an old card after you change the widget or the Lightning type,
+remove the connector and add it again.
 
 ## Troubleshooting
 

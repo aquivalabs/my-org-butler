@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<McpServerDefinition xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Shows which tools the agents called in this org and how each call ended, as a card.</description>
+    <masterLabel>Org Butler Activity</masterLabel>
+    <resources>
+        <description>Card with one row per agent tool call: tool, agent, channel and outcome.</description>
+        <resourceName>agentActivity</resourceName>
+        <resourceTitle>Agent Activity</resourceTitle>
+        <resourceUri>ui://widget/lightningType/c__agentActivityResult</resourceUri>
+    </resources>
+    <tools>
+        <apiDefinition>
+            <apiIdentifier>aa:apex-ShowAgentActivity</apiIdentifier>
+            <apiSource>API_CATALOG</apiSource>
+            <operation>ShowAgentActivity</operation>
+        </apiDefinition>
+        <descriptionOverride>Shows the latest tool calls of My Org Butler and of outside agents in this org, with the outcome of each call. Set onlyFailures to true to list only failed or rejected calls. The result renders as a card; do not repeat its rows as text.</descriptionOverride>
+        <destructive>false</destructive>
+        <idempotent>true</idempotent>
+        <openWorld>false</openWorld>
+        <readOnly>true</readOnly>
+        <returnDirect>false</returnDirect>
+        <toolName>showAgentActivity</toolName>
+        <toolTitle>Show Agent Activity</toolTitle>
+        <uiResource>agentActivity</uiResource>
+    </tools>
+</McpServerDefinition>

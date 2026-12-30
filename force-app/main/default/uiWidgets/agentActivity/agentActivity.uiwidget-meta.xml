@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<UiWidgetBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <masterLabel>Agent Activity</masterLabel>
+    <description>Lists the latest tool calls of My Org Butler and of outside agents connected over MCP, with the outcome of each call.</description>
+    <widgetType>JSON</widgetType>
+</UiWidgetBundle>
