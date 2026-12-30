@@ -1,6 +1,6 @@
 {
   "title": "Agent Activity",
-  "description": "Latest agent tool calls read from the Data Cloud agent tracing data: a headline and one row per call.",
+  "description": "Agent tool calls read from the Data Cloud agent tracing data: a headline, statistics, calls per agent and tool, and one row per call.",
   "type": "object",
   "properties": {
     "attributes": {
@@ -72,6 +72,86 @@
                 "title": "Is Failure",
                 "description": "True when the call failed or was rejected.",
                 "lightning:type": "lightning__booleanType"
+              }
+            }
+          }
+        },
+        "hasStats": {
+          "title": "Has Stats",
+          "description": "True when the statistics are filled.",
+          "lightning:type": "lightning__booleanType"
+        },
+        "successPercent": {
+          "title": "Success Percent",
+          "description": "Share of successful calls among all calls that were read, 0 to 100.",
+          "lightning:type": "lightning__numberType"
+        },
+        "successLabel": {
+          "title": "Success Label",
+          "description": "Success percent as text, for example 88%.",
+          "lightning:type": "lightning__textType"
+        },
+        "totalLabel": {
+          "title": "Total Label",
+          "description": "Number of calls that were read.",
+          "lightning:type": "lightning__textType"
+        },
+        "failedLabel": {
+          "title": "Failed Label",
+          "description": "Number of failed or rejected calls among them.",
+          "lightning:type": "lightning__textType"
+        },
+        "agentsLabel": {
+          "title": "Agents Label",
+          "description": "Number of different agents among them.",
+          "lightning:type": "lightning__textType"
+        },
+        "agents": {
+          "title": "Agents",
+          "description": "Calls per agent, largest first.",
+          "lightning:type": "lightning__listType",
+          "items": {
+            "lightning:type": "lightning__objectType",
+            "properties": {
+              "label": {
+                "title": "Label",
+                "description": "Name of the agent or tool.",
+                "lightning:type": "lightning__textType"
+              },
+              "countLabel": {
+                "title": "Count Label",
+                "description": "Number of calls as text, for example 12 calls.",
+                "lightning:type": "lightning__textType"
+              },
+              "percent": {
+                "title": "Percent",
+                "description": "Share of all calls, 0 to 100.",
+                "lightning:type": "lightning__numberType"
+              }
+            }
+          }
+        },
+        "tools": {
+          "title": "Tools",
+          "description": "Calls per tool, largest first.",
+          "lightning:type": "lightning__listType",
+          "items": {
+            "lightning:type": "lightning__objectType",
+            "properties": {
+              "label": {
+                "title": "Label",
+                "description": "Name of the agent or tool.",
+                "lightning:type": "lightning__textType"
+              },
+              "countLabel": {
+                "title": "Count Label",
+                "description": "Number of calls as text, for example 12 calls.",
+                "lightning:type": "lightning__textType"
+              },
+              "percent": {
+                "title": "Percent",
+                "description": "Share of all calls, 0 to 100.",
+                "lightning:type": "lightning__numberType"
               }
             }
           }

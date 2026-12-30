@@ -42,7 +42,7 @@ standards live in `.claude/rules/`.
   card is `force-app/main/default/uiWidgets/agentActivity`; the Lightning type
   `lightningTypes/agentActivity` binds `ShowAgentActivity$Activity` to it, and the action
   output in the `.agent` points at the type (`complex_data_type_name: "c__agentActivity"`,
-  `is_displayable: True`). Widgets cannot compute: Apex returns every label and flag.
+  `is_displayable: True`). Widgets cannot compute: Apex returns every label and flag. The card uses stat tiles, `tile/progress` bars as the per-agent and per-tool charts, `tile/accordion` sections, and one bordered `tile/container` per call; HXL has no chart component (the org's palette: `POST /actions/standard/discoverUiComponents` with `{"inputs":[{"pageType":"FRAGMENT"}]}`, schemas via `getUiComponentSchemas`). A `tile/table` was tried and dropped: the Agentforce panel fits three columns and shows them as stacked cards, a fourth column pushes the card past the panel edge. A circular `tile/progress` rendered with a gray square behind it. A deployed widget `schema.json` refuses to lose an attribute ("Schema update contains breaking changes"); deploy the widget once without `schema.json`, then again with it.
   Deploy order: class → widget → Lightning type → bundle. The card renders in the
   Agentforce panel. For outside MCP clients the custom MCP server
   `unpackaged/main/default/mcpServerDefinitions/OrgButlerActivity` exposes the action as

@@ -51,6 +51,283 @@
             {
               "definition": "tile/container",
               "meta": {
+                "if": "{!$attrs.hasStats}"
+              },
+              "attributes": {
+                "label": "Statistics"
+              },
+              "children": [
+                {
+                  "definition": "tile/column",
+                  "attributes": {
+                    "gap": "sm"
+                  },
+                  "children": [
+                    {
+                      "definition": "tile/row",
+                      "attributes": {
+                        "gap": "lg",
+                        "justify": "between",
+                        "isWrapped": true
+                      },
+                      "children": [
+                        {
+                          "definition": "tile/column",
+                          "attributes": {
+                            "gap": "xs"
+                          },
+                          "children": [
+                            {
+                              "definition": "tile/text",
+                              "attributes": {
+                                "text": "{!$attrs.successLabel}",
+                                "variant": "h3"
+                              }
+                            },
+                            {
+                              "definition": "tile/text",
+                              "attributes": {
+                                "text": "succeeded",
+                                "variant": "caption",
+                                "color": "muted"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "definition": "tile/column",
+                          "attributes": {
+                            "gap": "xs"
+                          },
+                          "children": [
+                            {
+                              "definition": "tile/text",
+                              "attributes": {
+                                "text": "{!$attrs.totalLabel}",
+                                "variant": "h3"
+                              }
+                            },
+                            {
+                              "definition": "tile/text",
+                              "attributes": {
+                                "text": "calls",
+                                "variant": "caption",
+                                "color": "muted"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "definition": "tile/column",
+                          "attributes": {
+                            "gap": "xs"
+                          },
+                          "children": [
+                            {
+                              "definition": "tile/text",
+                              "attributes": {
+                                "text": "{!$attrs.failedLabel}",
+                                "variant": "h3"
+                              }
+                            },
+                            {
+                              "definition": "tile/text",
+                              "attributes": {
+                                "text": "failed",
+                                "variant": "caption",
+                                "color": "muted"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "definition": "tile/column",
+                          "attributes": {
+                            "gap": "xs"
+                          },
+                          "children": [
+                            {
+                              "definition": "tile/text",
+                              "attributes": {
+                                "text": "{!$attrs.agentsLabel}",
+                                "variant": "h3"
+                              }
+                            },
+                            {
+                              "definition": "tile/text",
+                              "attributes": {
+                                "text": "agents",
+                                "variant": "caption",
+                                "color": "muted"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "definition": "tile/progress",
+                      "attributes": {
+                        "label": "Success rate",
+                        "value": "{!$attrs.successPercent}",
+                        "shape": "linear",
+                        "size": "lg",
+                        "color": "success"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "definition": "tile/accordion",
+              "meta": {
+                "if": "{!$attrs.hasStats}"
+              },
+              "children": [
+                {
+                  "definition": "tile/accordionItem",
+                  "attributes": {
+                    "title": "Calls by agent",
+                    "iconName": "users",
+                    "isExpanded": true
+                  },
+                  "children": [
+                    {
+                      "definition": "tile/column",
+                      "attributes": {
+                        "gap": "sm"
+                      },
+                      "children": [
+                        {
+                          "definition": "tile/column",
+                          "meta": {
+                            "forEach": "{!$attrs.agents}",
+                            "forItem": "$share"
+                          },
+                          "attributes": {
+                            "gap": "xs"
+                          },
+                          "children": [
+                            {
+                              "definition": "tile/row",
+                              "attributes": {
+                                "gap": "sm",
+                                "justify": "between"
+                              },
+                              "children": [
+                                {
+                                  "definition": "tile/text",
+                                  "attributes": {
+                                    "text": "{!$share.label}",
+                                    "variant": "body"
+                                  }
+                                },
+                                {
+                                  "definition": "tile/text",
+                                  "attributes": {
+                                    "text": "{!$share.countLabel}",
+                                    "variant": "caption",
+                                    "color": "muted"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "definition": "tile/progress",
+                              "attributes": {
+                                "label": "{!$share.label}",
+                                "value": "{!$share.percent}",
+                                "shape": "linear",
+                                "size": "lg",
+                                "color": "primary"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "definition": "tile/accordionItem",
+                  "attributes": {
+                    "title": "Calls by tool",
+                    "iconName": "activity"
+                  },
+                  "children": [
+                    {
+                      "definition": "tile/column",
+                      "attributes": {
+                        "gap": "sm"
+                      },
+                      "children": [
+                        {
+                          "definition": "tile/column",
+                          "meta": {
+                            "forEach": "{!$attrs.tools}",
+                            "forItem": "$share"
+                          },
+                          "attributes": {
+                            "gap": "xs"
+                          },
+                          "children": [
+                            {
+                              "definition": "tile/row",
+                              "attributes": {
+                                "gap": "sm",
+                                "justify": "between"
+                              },
+                              "children": [
+                                {
+                                  "definition": "tile/text",
+                                  "attributes": {
+                                    "text": "{!$share.label}",
+                                    "variant": "body"
+                                  }
+                                },
+                                {
+                                  "definition": "tile/text",
+                                  "attributes": {
+                                    "text": "{!$share.countLabel}",
+                                    "variant": "caption",
+                                    "color": "muted"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "definition": "tile/progress",
+                              "attributes": {
+                                "label": "{!$share.label}",
+                                "value": "{!$share.percent}",
+                                "shape": "linear",
+                                "size": "lg",
+                                "color": "default"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "definition": "tile/text",
+              "meta": {
+                "if": "{!$attrs.hasCalls}"
+              },
+              "attributes": {
+                "text": "Latest agent calls",
+                "variant": "body",
+                "weight": "semibold"
+              }
+            },
+            {
+              "definition": "tile/container",
+              "meta": {
                 "forEach": "{!$attrs.calls}",
                 "forItem": "$call"
               },
@@ -154,7 +431,7 @@
             {
               "definition": "tile/button",
               "meta": {
-                "if": "{!$attrs.hasCalls}"
+                "if": "{!$attrs.hasStats}"
               },
               "attributes": {
                 "label": "Show only failed calls",

@@ -7,7 +7,15 @@
           "headline": "{!$attrs.headline}",
           "hasCalls": "{!$attrs.hasCalls}",
           "isEmpty": "{!$attrs.isEmpty}",
-          "calls": "{!$attrs.calls}"
+          "calls": "{!$attrs.calls}",
+          "hasStats": "{!$attrs.hasStats}",
+          "successPercent": "{!$attrs.successPercent}",
+          "successLabel": "{!$attrs.successLabel}",
+          "totalLabel": "{!$attrs.totalLabel}",
+          "failedLabel": "{!$attrs.failedLabel}",
+          "agentsLabel": "{!$attrs.agentsLabel}",
+          "agents": "{!$attrs.agents}",
+          "tools": "{!$attrs.tools}"
         }
       }
     }

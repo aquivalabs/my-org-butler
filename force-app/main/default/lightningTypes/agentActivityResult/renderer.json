@@ -7,7 +7,15 @@
           "headline": "{!$attrs.outputValues.activity.headline}",
           "hasCalls": "{!$attrs.outputValues.activity.hasCalls}",
           "isEmpty": "{!$attrs.outputValues.activity.isEmpty}",
-          "calls": "{!$attrs.outputValues.activity.calls}"
+          "calls": "{!$attrs.outputValues.activity.calls}",
+          "hasStats": "{!$attrs.outputValues.activity.hasStats}",
+          "successPercent": "{!$attrs.outputValues.activity.successPercent}",
+          "successLabel": "{!$attrs.outputValues.activity.successLabel}",
+          "totalLabel": "{!$attrs.outputValues.activity.totalLabel}",
+          "failedLabel": "{!$attrs.outputValues.activity.failedLabel}",
+          "agentsLabel": "{!$attrs.outputValues.activity.agentsLabel}",
+          "agents": "{!$attrs.outputValues.activity.agents}",
+          "tools": "{!$attrs.outputValues.activity.tools}"
         }
       }
     }

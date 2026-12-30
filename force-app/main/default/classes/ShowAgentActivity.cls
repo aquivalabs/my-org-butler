@@ -8,6 +8,7 @@ global with sharing class ShowAgentActivity {
     private static final String API_CALL = 'restApi.invoke';
     private static final String ROUTER = 'agent_router';
     private static final String FAILED = 'STATUS_CODE_ERROR';
+    private static final Integer MAX_SHARES = 5;
 
     private static final String SPAN_FIELDS =
         'SELECT ssot__TelemetryTrace__c, ssot__OperationName__c, ssot__StatusCode__c, ' +
@@ -63,28 +64,64 @@ global with sharing class ShowAgentActivity {
     }
 
 
+    // Note: The listed calls stop at maxCalls, the statistics cover every call that was read
     private static Activity activity(List<Span> spans, Input input) {
         Activity result = new Activity();
         result.calls = new List<Call>();
 
         Map<String, Span> apiCalls = apiCallsByTrace(spans);
         Integer maxCalls = maxCalls(input);
-        Integer failures = 0;
+        Statistics statistics = new Statistics();
 
         for(Span span : spans) {
-            if(result.calls.size() < maxCalls && span.isAgentCall()) {
+            if(span.isAgentCall()) {
                 Call call = span.asCall(apiCalls.get(span.trace));
+                statistics.add(call);
 
-                if(call.isFailure || input.onlyFailures != true) {
+                if(result.calls.size() < maxCalls && isListed(call, input)) {
                     result.calls.add(call);
-                    failures += call.isFailure ? 1 : 0;
                 }
             }
         }
 
         result.hasCalls = !result.calls.isEmpty();
         result.isEmpty = result.calls.isEmpty();
-        result.headline = headline(result.calls.size(), failures);
+        result.headline = headline(result.calls.size(), failures(result.calls));
+
+        // Note: A failures-only read skips the successful butler calls, so its statistics would be wrong
+        statistics.fill(result);
+        result.hasStats = (input.onlyFailures != true && statistics.byAgent.total > 0);
+
+        return result;
+    }
+
+
+    private static Integer failures(List<Call> calls) {
+        Integer result = 0;
+
+        for(Call call : calls) {
+            if(call.isFailure) {
+                result++;
+            }
+        }
+
+        return result;
+    }
+
+
+    private static Boolean isListed(Call call, Input input) {
+        Boolean result = (call.isFailure || input.onlyFailures != true);
+
+        return result;
+    }
+
+
+    private static Integer percent(Integer part, Integer total) {
+        Integer result = 0;
+
+        if(total > 0) {
+            result = Math.round(part * 100.0 / total);
+        }
 
         return result;
     }
@@ -128,8 +165,11 @@ global with sharing class ShowAgentActivity {
     private static Activity unavailable(String reason) {
         Activity result = new Activity();
         result.calls = new List<Call>();
+        result.agents = new List<Share>();
+        result.tools = new List<Share>();
         result.hasCalls = false;
         result.isEmpty = true;
+        result.hasStats = false;
         result.headline = 'Agent tracing data is not available: ' + reason;
 
         return result;
@@ -229,6 +269,77 @@ global with sharing class ShowAgentActivity {
     }
 
 
+    private class Statistics {
+        private Tally byAgent = new Tally();
+        private Tally byTool = new Tally();
+        private Integer failed = 0;
+
+        private void add(Call call) {
+            byAgent.add(call.agent);
+            byTool.add(call.tool);
+
+            if(call.isFailure) {
+                failed++;
+            }
+        }
+
+        private void fill(Activity activity) {
+            activity.agents = byAgent.top(MAX_SHARES);
+            activity.tools = byTool.top(MAX_SHARES);
+            activity.totalLabel = String.valueOf(byAgent.total);
+            activity.failedLabel = String.valueOf(failed);
+            activity.agentsLabel = String.valueOf(byAgent.counts.size());
+            activity.successPercent = percent(byAgent.total - failed, byAgent.total);
+            activity.successLabel = activity.successPercent + '%';
+        }
+    }
+
+
+    private class Tally {
+        private Map<String, Integer> counts = new Map<String, Integer>();
+        private Integer total = 0;
+
+        private void add(String label) {
+            Integer count = counts.containsKey(label) ? counts.get(label) : 0;
+            counts.put(label, count + 1);
+            total++;
+        }
+
+        private List<Share> top(Integer maxShares) {
+            List<Share> result = new List<Share>();
+            Map<String, Integer> remaining = counts.clone();
+
+            while(result.size() < maxShares && !remaining.isEmpty()) {
+                String largest = largest(remaining);
+                result.add(share(largest, remaining.remove(largest)));
+            }
+
+            return result;
+        }
+
+        private String largest(Map<String, Integer> remaining) {
+            String result;
+
+            for(String label : remaining.keySet()) {
+                if(result == null || remaining.get(label) > remaining.get(result)) {
+                    result = label;
+                }
+            }
+
+            return result;
+        }
+
+        private Share share(String label, Integer count) {
+            Share result = new Share();
+            result.label = label;
+            result.countLabel = count + (count == 1 ? ' call' : ' calls');
+            result.percent = percent(count, total);
+
+            return result;
+        }
+    }
+
+
     global class Input {
         @InvocableVariable(label='Max Calls' description='How many calls to show. Defaults to 10.')
         global Integer maxCalls;
@@ -264,6 +375,53 @@ global with sharing class ShowAgentActivity {
         @AuraEnabled
         @InvocableVariable(label='Calls' description='The listed calls, newest first')
         global List<Call> calls;
+
+        @AuraEnabled
+        @InvocableVariable(label='Has Stats' description='True when the statistics are filled')
+        global Boolean hasStats;
+
+        @AuraEnabled
+        @InvocableVariable(label='Success Percent' description='Share of successful calls among all calls that were read, 0 to 100')
+        global Integer successPercent;
+
+        @AuraEnabled
+        @InvocableVariable(label='Success Label' description='Success percent as text, for example 88%')
+        global String successLabel;
+
+        @AuraEnabled
+        @InvocableVariable(label='Total Label' description='Number of calls that were read')
+        global String totalLabel;
+
+        @AuraEnabled
+        @InvocableVariable(label='Failed Label' description='Number of failed or rejected calls among them')
+        global String failedLabel;
+
+        @AuraEnabled
+        @InvocableVariable(label='Agents Label' description='Number of different agents among them')
+        global String agentsLabel;
+
+        @AuraEnabled
+        @InvocableVariable(label='Agents' description='Calls per agent, largest first')
+        global List<Share> agents;
+
+        @AuraEnabled
+        @InvocableVariable(label='Tools' description='Calls per tool, largest first')
+        global List<Share> tools;
+    }
+
+
+    global class Share {
+        @AuraEnabled
+        @InvocableVariable(label='Label' description='Name of the agent or tool')
+        global String label;
+
+        @AuraEnabled
+        @InvocableVariable(label='Count Label' description='Number of calls as text, for example 12 calls')
+        global String countLabel;
+
+        @AuraEnabled
+        @InvocableVariable(label='Percent' description='Share of all calls, 0 to 100')
+        global Integer percent;
     }
 
 

@@ -42,6 +42,28 @@ private class ShowAgentActivity_Test {
 
 
     @IsTest
+    private static void executeWithStats() {
+
+        // Setup
+        setup();
+
+
+        // Exercise
+        ShowAgentActivity.Activity actual = ShowAgentActivity.execute(new List<ShowAgentActivity.Input>{ new ShowAgentActivity.Input() })[0].activity;
+
+
+        // Verify
+        Assert.isTrue(actual.hasStats);
+        Assert.areEqual(33, actual.successPercent);
+        Assert.areEqual('My Org Butler', actual.agents[0].label);
+        Assert.areEqual('2 calls', actual.agents[0].countLabel);
+        Assert.areEqual(67, actual.agents[0].percent);
+        Assert.areEqual(3, actual.tools.size());
+        Assert.areEqual('2', actual.failedLabel);
+    }
+
+
+    @IsTest
     private static void executeOnlyFailures() {
 
         // Setup
@@ -57,6 +79,7 @@ private class ShowAgentActivity_Test {
 
         // Verify
         Assert.areEqual(2, actual.calls.size());
+        Assert.isFalse(actual.hasStats);
     }
 
 
